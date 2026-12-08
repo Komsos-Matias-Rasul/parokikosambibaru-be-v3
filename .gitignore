@@ -1,0 +1,8 @@
+node_modules/
+.env
+logs/
+*.log
+*.sql
+.htaccess
+.htaccess.*
+.DS_Store

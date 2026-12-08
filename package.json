@@ -1,0 +1,22 @@
+{
+  "name": "parokikosambibaru-be-v3",
+  "version": "3.0.0",
+  "description": "Backend API Paroki Kosambi Baru (Node.js/Express rebuild from Go v2)",
+  "main": "app.js",
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "scripts": {
+    "start": "node app.js",
+    "dev": "node --watch app.js",
+    "hash": "node hash.js"
+  },
+  "dependencies": {
+    "@google-cloud/storage": "^7.16.0",
+    "bcryptjs": "^2.4.3",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "jsonwebtoken": "^9.0.2",
+    "mysql2": "^3.12.0"
+  }
+}
