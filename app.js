@@ -193,9 +193,11 @@ function createApp() {
 
 const app = createApp();
 
-if (require.main === module) {
+// Phusion Passenger (cPanel) loads app.js via require(), so require.main === module is false.
+// app.listen() must be called unconditionally for Passenger's listen() hook to bind the socket.
+if (process.env.SKIP_LISTEN !== '1') {
   const port = conf.SERVER_PORT;
-  app.listen(port, '0.0.0.0', () => {
+  app.listen(port, () => {
     console.log(`[parokikosambibaru-be-v3] Server running in ${conf.ENV} mode on port ${port}`);
   });
 }
