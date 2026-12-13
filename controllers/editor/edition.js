@@ -57,6 +57,16 @@ module.exports = {
     const year = Number(req.body.year || 0);
     const payload = { title, year };
 
+    if (!title.trim() || Number.isNaN(year) || year < 1970) {
+      return this.res.abortInvalidRequestBody(
+        req,
+        res,
+        new Error(errs.ErrInvalidBody),
+        'valid title and year (> 1970) are required',
+        payload
+      );
+    }
+
     try {
       await this.db.query(
         {
@@ -112,11 +122,15 @@ module.exports = {
       }
 
       const row = rows[0];
+      const publishedAt = parseDbTime(row.published_at);
+      const activeEdition = row.active_edition !== null ? Number(row.active_edition) : null;
       const edition = {
         id: row.id !== null ? Number(row.id) : null,
-        publishedAt: parseDbTime(row.published_at),
+        publishedAt,
+        published_at: publishedAt,
         title: row.title ?? null,
-        activeEdition: row.active_edition !== null ? Number(row.active_edition) : null,
+        activeEdition,
+        active_edition: activeEdition,
       };
 
       return this.res.successWithStatusOKJSON(req, res, null, edition);
@@ -137,6 +151,16 @@ module.exports = {
     const title = typeof req.body.title === 'string' ? req.body.title : '';
     const year = Number(req.body.year || 0);
     const payload = { title, year };
+
+    if (!title.trim()) {
+      return this.res.abortInvalidRequestBody(
+        req,
+        res,
+        new Error(errs.ErrInvalidBody),
+        'title is required',
+        payload
+      );
+    }
 
     if (Number.isNaN(year) || year < 1970) {
       return this.res.abortInvalidRequestBody(

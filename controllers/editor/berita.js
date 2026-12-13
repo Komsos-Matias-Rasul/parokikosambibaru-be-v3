@@ -157,6 +157,18 @@ module.exports = {
           compressBody
         );
       }
+      if (!resp.ok || !comp?.url) {
+        const compErr = new Error(comp?.error || `compress API status ${resp.status}`);
+        return this.res.abortWithStatusJSON(
+          req,
+          res,
+          compErr,
+          'failed to compress image thumbnail',
+          compErr.message,
+          500,
+          compressBody
+        );
+      }
     } catch (fetchErr) {
       return this.res.abortWithStatusJSON(
         req,
@@ -262,7 +274,13 @@ module.exports = {
       );
 
       if (result.affectedRows === 0) {
-        return this.res.abortDatabaseError(req, res, null, 'Berita not found');
+        const [existsRows] = await this.db.query(
+          'SELECT EXISTS(SELECT 1 FROM announcements WHERE id = ?) AS ex',
+          [beritaId]
+        );
+        if (!existsRows[0]?.ex) {
+          return this.res.abortDatabaseError(req, res, null, 'Berita not found');
+        }
       }
 
       const responsePayload = {

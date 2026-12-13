@@ -28,7 +28,22 @@ function createApp() {
   app.set('trust proxy', true);
 
   app.use(corsMiddleware);
-  app.use(express.json({ limit: '25mb' }));
+  // Accept JSON payloads even when sent with text/plain or omitted Content-Type
+  // (e.g. browser fetch({ body: JSON.stringify(...) }) without explicit headers, matching Go/Gin BindJSON).
+  app.use(
+    express.json({
+      limit: '25mb',
+      type: (req) => {
+        const ct = (req.headers['content-type'] || '').toLowerCase();
+        if (!ct) return true;
+        return (
+          ct.includes('application/json') ||
+          ct.includes('+json') ||
+          ct.startsWith('text/plain')
+        );
+      },
+    })
+  );
   app.use(express.urlencoded({ extended: true, limit: '25mb' }));
 
   const db = getDB();

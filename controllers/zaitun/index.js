@@ -170,6 +170,10 @@ class ZaitunController {
       }
 
       const row = rows[0];
+      const rawContent =
+        typeof row.content_json === 'string' && row.content_json.trim() !== ''
+          ? row.content_json
+          : '{"blocks":[]}';
       const article = {
         id: Number(row.id),
         title: row.title ?? '',
@@ -180,7 +184,7 @@ class ZaitunController {
         thumbImg: row.thumb_img ?? '',
         thumbText: row.thumb_text ?? '',
         label: row.label ?? '',
-        contents: row.content_json ?? '',
+        contents: rawContent,
         ads: row.ads_json ?? '',
       };
 

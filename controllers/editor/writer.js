@@ -37,6 +37,11 @@ module.exports = {
     const writer = typeof req.body.writer === 'string' ? req.body.writer : '';
     const payload = { writer };
 
+    if (!writer.trim()) {
+      const err = new Error('missing writer name');
+      return this.res.abortInvalidRequestBody(req, res, err, err.message, payload);
+    }
+
     try {
       await this.db.query(
         {

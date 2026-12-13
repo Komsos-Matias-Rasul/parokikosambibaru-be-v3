@@ -33,11 +33,15 @@ module.exports = {
       }
 
       const row = rows[0];
+      const rawContent =
+        typeof row.content_json === 'string' && row.content_json.trim() !== ''
+          ? row.content_json
+          : '{"blocks":[]}';
       const article = {
         title: row.title ?? null,
         writerId: row.writer_id !== null ? Number(row.writer_id) : null,
         coverImg: row.cover_img ?? null,
-        contents: row.content_json ?? null,
+        contents: rawContent,
         categoryId: row.category_id !== null ? Number(row.category_id) : null,
         updatedAt: parseDbTime(row.updated_at),
       };
@@ -108,14 +112,18 @@ module.exports = {
         timeout: 10000,
       });
 
-      // Go v2 scans Id as *string
-      const articles = rows.map((row) => ({
-        id: row.id !== null && row.id !== undefined ? String(row.id) : null,
-        title: row.title ?? null,
-        writer: row.writer_name ?? null,
-        category: row.category ?? null,
-        updatedAt: parseDbTime(row.updated_at),
-      }));
+      // Go v2 scans Id as *string; expose both updatedAt and updated_at for compatibility
+      const articles = rows.map((row) => {
+        const parsedUpdatedAt = parseDbTime(row.updated_at);
+        return {
+          id: row.id !== null && row.id !== undefined ? String(row.id) : null,
+          title: row.title ?? null,
+          writer: row.writer_name ?? null,
+          category: row.category ?? null,
+          updatedAt: parsedUpdatedAt,
+          updated_at: parsedUpdatedAt,
+        };
+      });
 
       return this.res.successWithStatusOKJSON(req, res, null, { articles });
     } catch (err) {
@@ -231,7 +239,7 @@ module.exports = {
       ? req.body.editionId
       : parseStrictInt(String(req.body.editionId ?? '0'));
 
-    if (Number.isNaN(editionId)) {
+    if (Number.isNaN(editionId) || editionId <= 0) {
       const err = new Error('invalid editionId');
       return this.res.abortInvalidRequestBody(req, res, err, err.message, null);
     }
@@ -241,14 +249,26 @@ module.exports = {
     const now = new Date();
     const imgPath = '/static/placeholder.jpg';
     const adsStr = '{"side":[],"below":""}';
+    const emptyContentJson = '{"blocks":[]}';
 
     try {
       const [result] = await this.db.query(
         `
-        INSERT INTO articles (edition_id, title, category_id, writer_id, created_at, updated_at, cover_img, thumb_img, ads_json)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO articles (edition_id, title, category_id, writer_id, created_at, updated_at, cover_img, thumb_img, content_json, ads_json)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `,
-        [editionId, 'Untitled Article', UNCATEGORIZED, UNKNOWN_WRITER, now, now, imgPath, imgPath, adsStr]
+        [
+          editionId,
+          'Untitled Article',
+          UNCATEGORIZED,
+          UNKNOWN_WRITER,
+          now,
+          now,
+          imgPath,
+          imgPath,
+          emptyContentJson,
+          adsStr,
+        ]
       );
 
       const articleId = Number(result.insertId);
@@ -275,12 +295,19 @@ module.exports = {
     }
 
     const rawContents = req.body.contents;
-    const contentsStr =
-      typeof rawContents === 'string'
-        ? rawContents
-        : rawContents === undefined
-          ? ''
-          : JSON.stringify(rawContents);
+    if (rawContents === undefined && req.body.thumbText === undefined) {
+      const err = new Error('invalid request body');
+      return this.res.abortInvalidRequestBody(req, res, err, err.message, null);
+    }
+
+    let contentsStr;
+    if (typeof rawContents === 'string') {
+      contentsStr = rawContents.trim() !== '' ? rawContents : '{"blocks":[]}';
+    } else if (rawContents && typeof rawContents === 'object') {
+      contentsStr = JSON.stringify(rawContents);
+    } else {
+      contentsStr = '{"blocks":[]}';
+    }
     const thumbText = typeof req.body.thumbText === 'string' ? req.body.thumbText : '';
     const now = new Date();
 
@@ -326,8 +353,8 @@ module.exports = {
     const category = Number(req.body.category || 0);
     const writer = Number(req.body.writer || 0);
 
-    if (Number.isNaN(category) || Number.isNaN(writer)) {
-      const err = new Error('invalid category or writer');
+    if (!title.trim() || !category || !writer || Number.isNaN(category) || Number.isNaN(writer)) {
+      const err = new Error('invalid title, category, or writer');
       return this.res.abortInvalidRequestBody(req, res, err, err.message, null);
     }
 
@@ -420,9 +447,13 @@ module.exports = {
       }
 
       const row = rows[0];
+      const rawContent =
+        typeof row.content_json === 'string' && row.content_json.trim() !== ''
+          ? row.content_json
+          : '{"blocks":[]}';
       const article = {
         id: row.id !== null ? Number(row.id) : null,
-        contents: row.content_json ?? null,
+        contents: rawContent,
       };
 
       return this.res.successWithStatusOKJSON(req, res, null, article);
