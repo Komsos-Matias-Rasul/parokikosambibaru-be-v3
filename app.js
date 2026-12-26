@@ -89,6 +89,7 @@ function createApp() {
    * ZAITUN CLIENT API ROUTES
    */
   app.get('/api/editions', wrap(c.Zaitun.getAllEditions));
+  app.get('/api/editions/active', wrap(c.Zaitun.getActiveEdition));
   app.get('/api/editions/:editionId', wrap(c.Zaitun.getEditionById));
 
   app.get('/api/articles', wrap(c.Zaitun.getArticlesByCategory));

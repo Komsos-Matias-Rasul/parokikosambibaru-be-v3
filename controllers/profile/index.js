@@ -1,4 +1,4 @@
-const { parseStrictInt, isTimeoutError } = require('../../lib/helper');
+const { parseStrictInt, isTimeoutError, sanitizePlainText } = require('../../lib/helper');
 
 class ProfileController {
   constructor(db, responses) {
@@ -25,10 +25,10 @@ class ProfileController {
 
       const news = rows.map((row) => ({
         id: Number(row.id),
-        title: row.title ?? '',
-        section: row.section ?? '',
+        title: sanitizePlainText(row.title ?? ''),
+        section: sanitizePlainText(row.section ?? ''),
         thumbImg: row.thumb_img ?? '',
-        descriptions: row.descriptions ?? '',
+        descriptions: sanitizePlainText(row.descriptions ?? ''),
       }));
 
       return this.res.successWithStatusOKJSON(req, res, null, news);
@@ -67,11 +67,11 @@ class ProfileController {
       const row = rows[0];
       const news = {
         id: Number(row.id),
-        title: row.title ?? '',
-        section: row.section ?? '',
+        title: sanitizePlainText(row.title ?? ''),
+        section: sanitizePlainText(row.section ?? ''),
         thumbImg: row.thumb_img ?? '',
-        descriptions: row.descriptions ?? '',
-        details: row.details ?? '',
+        descriptions: sanitizePlainText(row.descriptions ?? ''),
+        details: sanitizePlainText(row.details ?? '', { preserveNewlines: true }),
       };
 
       return this.res.successWithStatusOKJSON(req, res, null, news);
@@ -94,10 +94,10 @@ class ProfileController {
 
       const news = rows.map((row) => ({
         id: Number(row.id),
-        title: row.title ?? '',
-        section: row.section ?? '',
+        title: sanitizePlainText(row.title ?? ''),
+        section: sanitizePlainText(row.section ?? ''),
         thumbImg: row.thumb_img ?? '',
-        descriptions: row.descriptions ?? '',
+        descriptions: sanitizePlainText(row.descriptions ?? ''),
         url: row.url ?? '',
       }));
 

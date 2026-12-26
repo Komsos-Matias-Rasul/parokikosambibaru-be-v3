@@ -1,4 +1,11 @@
-const { parseDbTime, parseStrictInt, isTimeoutError } = require('../../lib/helper');
+const {
+  parseDbTime,
+  parseStrictInt,
+  isTimeoutError,
+  sanitizePlainText,
+  normalizeEditorContentJson,
+  extractThumbTextFromContents,
+} = require('../../lib/helper');
 
 function formatTitleToSlug(title) {
   let slug = String(title || '').toLowerCase();
@@ -33,12 +40,9 @@ module.exports = {
       }
 
       const row = rows[0];
-      const rawContent =
-        typeof row.content_json === 'string' && row.content_json.trim() !== ''
-          ? row.content_json
-          : '{"blocks":[]}';
+      const rawContent = normalizeEditorContentJson(row.content_json);
       const article = {
-        title: row.title ?? null,
+        title: row.title !== null && row.title !== undefined ? sanitizePlainText(row.title) : null,
         writerId: row.writer_id !== null ? Number(row.writer_id) : null,
         coverImg: row.cover_img ?? null,
         contents: rawContent,
@@ -300,15 +304,10 @@ module.exports = {
       return this.res.abortInvalidRequestBody(req, res, err, err.message, null);
     }
 
-    let contentsStr;
-    if (typeof rawContents === 'string') {
-      contentsStr = rawContents.trim() !== '' ? rawContents : '{"blocks":[]}';
-    } else if (rawContents && typeof rawContents === 'object') {
-      contentsStr = JSON.stringify(rawContents);
-    } else {
-      contentsStr = '{"blocks":[]}';
-    }
-    const thumbText = typeof req.body.thumbText === 'string' ? req.body.thumbText : '';
+    const contentsStr = normalizeEditorContentJson(rawContents);
+    const cleanedThumb =
+      typeof req.body.thumbText === 'string' ? sanitizePlainText(req.body.thumbText) : '';
+    const thumbText = cleanedThumb || extractThumbTextFromContents(contentsStr);
     const now = new Date();
 
     try {
@@ -349,7 +348,7 @@ module.exports = {
       return this.res.abortInvalidRequestBody(req, res, err, err.message, null);
     }
 
-    const title = typeof req.body.title === 'string' ? req.body.title : '';
+    const title = typeof req.body.title === 'string' ? sanitizePlainText(req.body.title) : '';
     const category = Number(req.body.category || 0);
     const writer = Number(req.body.writer || 0);
 
@@ -447,10 +446,7 @@ module.exports = {
       }
 
       const row = rows[0];
-      const rawContent =
-        typeof row.content_json === 'string' && row.content_json.trim() !== ''
-          ? row.content_json
-          : '{"blocks":[]}';
+      const rawContent = normalizeEditorContentJson(row.content_json);
       const article = {
         id: row.id !== null ? Number(row.id) : null,
         contents: rawContent,

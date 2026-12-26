@@ -1,5 +1,5 @@
 const conf = require('../../conf');
-const { parseDbTime, parseStrictInt, isTimeoutError } = require('../../lib/helper');
+const { parseDbTime, parseStrictInt, isTimeoutError, sanitizePlainText } = require('../../lib/helper');
 const { getSignedURL } = require('../../services/imageUpload');
 
 module.exports = {
@@ -15,11 +15,11 @@ module.exports = {
 
       const news = rows.map((row) => ({
         id: Number(row.id),
-        title: row.title ?? '',
-        section: row.section ?? '',
+        title: sanitizePlainText(row.title ?? ''),
+        section: sanitizePlainText(row.section ?? ''),
         thumbImg: row.thumb_img ?? '',
-        descriptions: row.descriptions ?? '',
-        details: row.details ?? '',
+        descriptions: sanitizePlainText(row.descriptions ?? ''),
+        details: sanitizePlainText(row.details ?? '', { preserveNewlines: true }),
         createdAt: parseDbTime(row.created_at),
         publishStart: parseDbTime(row.publish_start),
         publishEnd: parseDbTime(row.publish_end),
@@ -78,11 +78,11 @@ module.exports = {
           timeout: 10000,
         },
         [
-          payload.title,
-          payload.section,
+          sanitizePlainText(payload.title),
+          sanitizePlainText(payload.section),
           imgPath,
-          payload.descriptions,
-          payload.details,
+          sanitizePlainText(payload.descriptions),
+          sanitizePlainText(payload.details, { preserveNewlines: true }),
           pubStart,
           pubEnd,
         ]
@@ -263,10 +263,10 @@ module.exports = {
           timeout: 10000,
         },
         [
-          payload.title,
-          payload.section,
-          payload.descriptions,
-          payload.details,
+          sanitizePlainText(payload.title),
+          sanitizePlainText(payload.section),
+          sanitizePlainText(payload.descriptions),
+          sanitizePlainText(payload.details, { preserveNewlines: true }),
           pubStart,
           pubEnd,
           beritaId,

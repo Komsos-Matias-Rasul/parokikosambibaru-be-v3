@@ -1,5 +1,12 @@
 const errs = require('../../lib/const');
-const { parseDbTime, parseStrictInt, isTimeoutError } = require('../../lib/helper');
+const {
+  parseDbTime,
+  parseStrictInt,
+  isTimeoutError,
+  sanitizePlainText,
+  normalizeEditorContentJson,
+  extractThumbTextFromContents,
+} = require('../../lib/helper');
 
 class ZaitunController {
   constructor(db, responses) {
@@ -7,6 +14,7 @@ class ZaitunController {
     this.res = responses;
 
     this.getAllEditions = this.getAllEditions.bind(this);
+    this.getActiveEdition = this.getActiveEdition.bind(this);
     this.getEditionById = this.getEditionById.bind(this);
     this.getArticlesByCategory = this.getArticlesByCategory.bind(this);
     this.getArticleBySlug = this.getArticleBySlug.bind(this);
@@ -30,6 +38,56 @@ class ZaitunController {
 
       return this.res.successWithStatusOKJSON(req, res, null, editions);
     } catch (err) {
+      return this.res.abortDatabaseError(req, res, err, null);
+    }
+  }
+
+  async getActiveEdition(req, res) {
+    try {
+      const [activeRows] = await this.db.query({
+        sql: `
+          SELECT e.id, e.title, e.published_at, e.edition_year, e.cover_img, e.thumb_img
+          FROM active_edition ae
+          JOIN editions e ON e.id = ae.edition_id
+          LIMIT 1
+        `,
+        timeout: 10000,
+      });
+
+      let row = activeRows && activeRows.length > 0 ? activeRows[0] : null;
+      if (!row) {
+        const [fallbackRows] = await this.db.query({
+          sql: `
+            SELECT id, title, published_at, edition_year, cover_img, thumb_img
+            FROM editions
+            WHERE published_at IS NOT NULL
+            ORDER BY id DESC
+            LIMIT 1
+          `,
+          timeout: 10000,
+        });
+        row = fallbackRows && fallbackRows.length > 0 ? fallbackRows[0] : null;
+      }
+
+      if (!row) {
+        const err = new Error('sql: no rows in result set');
+        return this.res.abortEditionNotFound(req, res, err, err.message, null);
+      }
+
+      const edition = {
+        id: Number(row.id),
+        title: sanitizePlainText(row.title ?? ''),
+        publishedAt: parseDbTime(row.published_at),
+        year: row.edition_year !== null ? Number(row.edition_year) : null,
+        coverImg: row.cover_img ?? null,
+        thumbImg: row.thumb_img ?? null,
+      };
+
+      return this.res.successWithStatusOKJSON(req, res, null, edition);
+    } catch (err) {
+      if (isTimeoutError(err)) {
+        return this.res.abortDatabaseTimeout(req, res, err, null);
+      }
       return this.res.abortDatabaseError(req, res, err, null);
     }
   }
@@ -117,12 +175,12 @@ class ZaitunController {
 
       const articles = rows.map((row) => ({
         id: Number(row.id),
-        title: row.title ?? '',
+        title: sanitizePlainText(row.title ?? ''),
         slug: row.slug ?? '',
         writerName: row.writer_name ?? '',
         publishedAt: parseDbTime(row.published_date),
         thumbImg: row.thumb_img ?? '',
-        thumbText: row.thumb_text ?? '',
+        thumbText: sanitizePlainText(row.thumb_text ?? ''),
         editionId: Number(row.edition_id || 0),
         year: Number(row.edition_year || 0),
       }));
@@ -170,22 +228,25 @@ class ZaitunController {
       }
 
       const row = rows[0];
-      const rawContent =
-        typeof row.content_json === 'string' && row.content_json.trim() !== ''
-          ? row.content_json
-          : '{"blocks":[]}';
+      const rawContent = normalizeEditorContentJson(row.content_json);
+      const cleanThumb =
+        sanitizePlainText(row.thumb_text ?? '') || extractThumbTextFromContents(rawContent);
+      const safeAds =
+        typeof row.ads_json === 'string' && row.ads_json.trim() !== ''
+          ? row.ads_json
+          : '{"side":[],"below":""}';
       const article = {
         id: Number(row.id),
-        title: row.title ?? '',
+        title: sanitizePlainText(row.title ?? ''),
         slug: row.slug ?? '',
         writerName: row.writer_name ?? '',
         publishedAt: parseDbTime(row.published_date),
         coverImg: row.cover_img ?? '',
         thumbImg: row.thumb_img ?? '',
-        thumbText: row.thumb_text ?? '',
+        thumbText: cleanThumb,
         label: row.label ?? '',
         contents: rawContent,
-        ads: row.ads_json ?? '',
+        ads: safeAds,
       };
 
       return this.res.successWithStatusOKJSON(req, res, null, article);
@@ -225,12 +286,12 @@ class ZaitunController {
 
       const articles = rows.map((row) => ({
         id: Number(row.id),
-        title: row.title ?? '',
+        title: sanitizePlainText(row.title ?? ''),
         slug: row.slug ?? '',
         writerName: row.writer_name ?? '',
         publishedAt: parseDbTime(row.published_date),
         thumbImg: row.thumb_img ?? '',
-        thumbText: row.thumb_text ?? '',
+        thumbText: sanitizePlainText(row.thumb_text ?? ''),
         editionId: Number(row.edition_id || 0),
         year: Number(row.edition_year || 0),
       }));
